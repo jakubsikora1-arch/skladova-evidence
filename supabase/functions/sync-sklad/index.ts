@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type, x-access-key",
+  "Access-Control-Allow-Headers": "content-type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
 };
@@ -47,21 +47,6 @@ function validateItems(value: unknown) {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "GET" && req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-
-  const accessKey = Deno.env.get("APP_ACCESS_KEY");
-  const suppliedKey = req.headers.get("x-access-key");
-  if (!accessKey || !suppliedKey || suppliedKey.length !== accessKey.length) {
-    return json({ error: "Neplatný přístupový klíč." }, 401);
-  }
-  let matches = false;
-  try {
-    const a = new TextEncoder().encode(accessKey);
-    const b = new TextEncoder().encode(suppliedKey);
-    let diff = 0;
-    for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-    matches = diff === 0;
-  } catch { matches = false; }
-  if (!matches) return json({ error: "Neplatný přístupový klíč." }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const secretJson = Deno.env.get("SUPABASE_SECRET_KEYS");
