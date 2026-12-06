@@ -54,17 +54,17 @@ Zdrojové soubory Supabase, SQL migrace a konfigurace GitHub Actions se do veře
 
 V repozitáři musí být v **Settings → Pages → Build and deployment** nastaven zdroj **GitHub Actions**.
 
-## Důležité upozornění – aktuální stav synchronizace s databází
+## Přístup k databázi
 
-Zdrojový kód Edge Function vyžaduje při každém požadavku hlavičku `x-access-key` a porovnává ji s tajnou proměnnou `APP_ACCESS_KEY`.
+Aplikace je určena pro jednoho uživatele a nepoužívá přihlašování ani aplikační přístupový klíč.
 
-Aktuální klientská funkce `api()` v `app.js` ale odesílá pouze hlavičku `Content-Type`; hlavičku `x-access-key` neposílá a v aktuálním rozhraní není pole pro zadání přístupového klíče. **Frontend a backend proto v této verzi nejsou v autentizaci sladěné a požadavky na načtení či uložení dat mohou skončit odpovědí HTTP 401.**
+Supabase Edge Function `sync-sklad` přijímá požadavky bez uživatelské autentizace. Přístup k tabulce `public.skladova_evidence` je zajištěn výhradně serverovým klíčem `service_role`, který zůstává na straně Supabase a není součástí frontendových souborů.
 
-Toto je známý nesoulad zdrojového kódu, nikoliv problém nasazovacího workflow. Samotné úspěšné nasazení GitHub Pages jej nevyřeší. Před označením synchronizace za funkční je nutné navrhnout a implementovat bezpečné předávání přístupového oprávnění; tajný klíč nesmí být napevno uložený ve veřejném JavaScriptu.
+**Bezpečnostní upozornění:** endpoint je veřejně dosažitelný. Každý, kdo zná jeho URL, může zkusit načíst nebo přepsat poslední uložený stav. Backend ověřuje přesnou strukturu 50 položek, ale toto ověření nenahrazuje autentizaci. Pro soukromé použití je to vědomý kompromis bez přihlašování.
 
 Další provozní omezení:
 - XLSX export načítá ExcelJS z CDN `cdn.jsdelivr.net`; bez přístupu k této CDN nemusí export fungovat.
-- Edge Function má aktuálně CORS `Access-Control-Allow-Origin: *`. Pro produkční provoz je vhodné povolit pouze konkrétní origin aplikace.
+- CORS povoluje požadavky z libovolného originu.
 - Service-role klíč nesmí být vložen do frontendových souborů ani zveřejněn v repozitáři.
 
 ## Struktura repozitáře
