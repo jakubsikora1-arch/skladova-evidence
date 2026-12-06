@@ -23,7 +23,28 @@ function notify(msg){const t=$("toast");t.textContent=msg;t.classList.add("show"
 function badge(msg,kind="neutral"){$("syncBadge").textContent=msg;$("syncBadge").className="badge "+kind}
 function updateButtons(){$("loadBtn").disabled=!connected;$("exportBtn").disabled=!connected;$("xlsxBtn").disabled=false}
 function render(){persistSession();const q=$("search").value.trim().toLocaleLowerCase("cs"),body=$("rows");body.replaceChildren();$("countLabel").textContent=items.filter(x=>x.quantity!==null).length+" / "+items.length+" vyplněno";const shown=items.map((x,i)=>({...x,index:i,displayReference:x.reference==="6132"?"6132/1608":x.reference})).filter(x=>!q||x.name.toLocaleLowerCase("cs").includes(q)||x.displayReference.includes(q));if(!shown.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.className="empty";td.textContent="Žádná položka nebyla nalezena.";tr.append(td);body.append(tr);return}shown.forEach(x=>{const tr=document.createElement("tr");for(const [cls,val] of [["name",x.name],["diameter",x.diameter],["ref",x.displayReference]]){const td=document.createElement("td");td.className=cls;td.textContent=val;tr.append(td)}const td=document.createElement("td"),input=document.createElement("input");input.type="number";input.inputMode="numeric";input.min="0";input.step="1";input.placeholder="—";input.setAttribute("aria-label","Počet kusů "+x.reference);input.value=x.quantity??"";input.addEventListener("input",()=>{const v=input.value;if(v===""||(/^\d+$/.test(v)&&Number.isSafeInteger(Number(v)))){input.classList.remove("invalid");items[x.index].quantity=v===""?null:Number(v)}else input.classList.add("invalid");$("countLabel").textContent=items.filter(z=>z.quantity!==null).length+" / "+items.length+" vyplněno"});td.append(input);tr.append(td);body.append(tr)});updateButtons()}
-async function api(method,body){const r=await fetch(API,{method,headers:{"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json().catch(()=>({error:"Server vrátil neplatnou odpověď."}));if(!r.ok)throw Error(data.error||"HTTP "+r.status);return data}
+const ACCESS_KEY_STORAGE="skladova-evidence-access-key";
+function getAccessKey(){
+ let key="";try{key=localStorage.getItem(ACCESS_KEY_STORAGE)||""}catch{}
+ if(!key){key=window.prompt("Zadej přístupový klíč k databázi:")||"";if(key){try{localStorage.setItem(ACCESS_KEY_STORAGE,key)}catch{}}}
+ if(!key)throw Error("Export zrušen – nebyl zadán přístupový klíč.");
+ return key;
+}
+async function api(method,body){
+ let key=getAccessKey();
+ const send=()=>fetch(API,{method,headers:{"Content-Type":"application/json","x-access-key":key},...(body?{body:JSON.stringify(body)}:{})});
+ let r=await send();
+ if(r.status===401){
+  try{localStorage.removeItem(ACCESS_KEY_STORAGE)}catch{}
+  key=window.prompt("Přístupový klíč nebyl přijat. Zadej správný klíč:")||"";
+  if(!key)throw Error("Přístupový klíč nebyl zadán.");
+  try{localStorage.setItem(ACCESS_KEY_STORAGE,key)}catch{}
+  r=await send();
+ }
+ const data=await r.json().catch(()=>({error:"Server vrátil neplatnou odpověď."}));
+ if(!r.ok)throw Error(data.error||"HTTP "+r.status);
+ return data;
+}
 $("themeToggle").addEventListener("click",()=>applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
 $("syncBadge").addEventListener("click",()=>{$("newFormDialog").hidden=false;});
 $("cancelNewForm").addEventListener("click",()=>{$("newFormDialog").hidden=true;});
